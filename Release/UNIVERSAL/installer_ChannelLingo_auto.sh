@@ -199,7 +199,7 @@ get_total_bytes() {
     else
         wget -q -S -T 60 --header='Range: bytes=0-0' -O /dev/null "$url" 2> "$hdr" || return 0
     fi
-    found=$(awk 'tolower($0) ~ /^content-range:/ {gsub("\r", "", $0); split($0, a, "/"); n=a[2]; if (n ~ /^[0-9]+$/) last=n} END {print last}' "$hdr")
+    found=$(awk 'tolower($0) ~ /^[ \t]*content-range:/ {gsub("\r", "", $0); split($0, a, "/"); n=a[2]; if (n ~ /^[0-9]+$/) last=n} END {print last}' "$hdr")
     case "$found" in ''|*[!0-9]*) ;; *) TOTAL_BYTES=$found ;; esac
 }
 
@@ -214,9 +214,10 @@ progress_line() {
             left=t-a; if(left<0) left=0
             pct=100*a/t; if(pct>100) pct=100
             printf "\rTotal: %.1f / %.1f MiB | Remaining: %.1f MiB | %.1f%% | %.1f KiB/s     ", a/1048576,t/1048576,left/1048576,pct,r
+            fflush()
         }'
     else
-        awk -v a="$current" -v r="$rate" 'BEGIN {printf "\rDownloaded: %.1f MiB | %.1f KiB/s (total unknown)     ",a/1048576,r}'
+        awk -v a="$current" -v r="$rate" 'BEGIN {printf "\rDownloaded: %.1f MiB | %.1f KiB/s (total unknown)     ",a/1048576,r; fflush()}'
     fi
 }
 
@@ -280,7 +281,7 @@ fetch_retry() {
             fi
         fi
         attempts=$((attempts + 1))
-        say "Download attempt $attempts (no total time limit)..."
+        say "Download attempt $attempts (no total time limit) at $(date +%H:%M:%S)..."
         if [ "$resume" = yes ]; then
             if fetch_with_progress "$url" "$dest" yes; then
                 # Never accept a truncated archive, even if the HTTP client exits 0.
@@ -341,7 +342,7 @@ if checksum_ok; then
     PACKAGE_SOURCE="verified cache (no ZIP download this run)"
     say "Cached package already verified. Skipping download."
 else
-    say "Downloading universal package with automatic resume (no total time limit)..."
+    say "Downloading universal package with automatic resume (no total time limit) at $(date +%H:%M:%S)..."
     get_total_bytes "$BASE/ChannelLingo-universal.zip"
     if [ -n "$TOTAL_BYTES" ]; then
         say "Archive size: $TOTAL_BYTES bytes (total progress includes cached data)."
